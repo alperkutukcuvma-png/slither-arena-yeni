@@ -523,3 +523,16 @@
   font-weight: bold;
   color: #00ffff; /* Cyan */
 }
+
+
+/* Arena presentation refresh */
+#gameContainer { background:#172635 !important; }
+#textOverlayCanvas { z-index:2; }
+#leaderboard, .leaderboard-panel {
+  background:rgba(5,16,27,.88) !important;
+  border:1px solid rgba(113,160,190,.38) !important;
+  border-radius:14px !important;
+  box-shadow:0 10px 35px rgba(0,0,0,.35) !important;
+  color:#f4f8fc !important;
+}
+#leaderboard h3 { color:#f7c65c !important; }
