@@ -577,28 +577,12 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Try WebGPU first, then fall back to WebGL
-      if (typeof WebGPUUtils !== 'undefined') {
-        console.log('Attempting WebGPU initialization...');
-        if (await WebGPUUtils.initialize(canvas)) {
-          console.log('WebGPU initialized successfully');
-          if (typeof WebGPUGameRenderer !== 'undefined') {
-            await WebGPUGameRenderer.initialize(canvas);
-            console.log('WebGPU Game Renderer initialized successfully');
-          }
-        } else {
-          console.log('WebGPU failed, falling back to WebGL');
-          if (!WebGLUtils.initialize(canvas)) {
-            console.error('WebGL initialization also failed');
-            return;
-          }
-        }
-      } else {
-        console.log('WebGPU not available, using WebGL');
-        if (!WebGLUtils.initialize(canvas)) {
-          console.error('WebGL initialization failed');
-          return;
-        }
+      // Initialize WebGL directly. The game loop and GameRenderer use WebGLUtils.
+      // Acquiring a WebGPU context first locks this canvas to WebGPU and prevents
+      // a later WebGL context from being created on the same canvas.
+      if (!WebGLUtils.initialize(canvas)) {
+        console.error('WebGL initialization failed');
+        return;
       }
 
       textOverlayCtx = textOverlayCanvas.getContext('2d');
