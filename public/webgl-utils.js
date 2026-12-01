@@ -503,20 +503,41 @@ const WebGLUtils = (() => {
   }
 
   // --- Color Parsing ---
-  function hexToRgbNormalized(hex) {
-    let r = 0,
-      g = 0,
-      b = 0;
-    if (hex.length == 4) {
-      r = '0x' + hex[1] + hex[1];
-      g = '0x' + hex[2] + hex[2];
-      b = '0x' + hex[3] + hex[3];
-    } else if (hex.length == 7) {
-      r = '0x' + hex[1] + hex[2];
-      g = '0x' + hex[3] + hex[4];
-      b = '0x' + hex[5] + hex[6];
+  function hexToRgbNormalized(value) {
+    // Accept the CSS color formats used by the server (hex, rgb(), hsl(), names).
+    const fallback = [0.2, 0.75, 1.0];
+    if (typeof value !== 'string' || !value.trim()) return fallback;
+    const color = value.trim().toLowerCase();
+    const hex = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hex) {
+      const raw = hex[1].length === 3
+        ? hex[1].split('').map(ch => ch + ch).join('')
+        : hex[1];
+      return [0, 2, 4].map(i => parseInt(raw.slice(i, i + 2), 16) / 255);
     }
-    return [r / 255, g / 255, b / 255];
+    const rgb = color.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/);
+    if (rgb) return [1, 2, 3].map(i => Math.max(0, Math.min(255, Number(rgb[i]))) / 255);
+    const hsl = color.match(/^hsla?\(\s*([\d.-]+)(?:deg)?\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%/);
+    if (hsl) {
+      const h = ((Number(hsl[1]) % 360) + 360) % 360 / 360;
+      const sat = Math.max(0, Math.min(1, Number(hsl[2]) / 100));
+      const light = Math.max(0, Math.min(1, Number(hsl[3]) / 100));
+      if (sat === 0) return [light, light, light];
+      const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      };
+      const q = light < 0.5 ? light * (1 + sat) : light + sat - light * sat;
+      const a = 2 * light - q;
+      return [hue2rgb(a, q, h + 1 / 3), hue2rgb(a, q, h), hue2rgb(a, q, h - 1 / 3)];
+    }
+    // Resolve CSS named colors without relying on browser-specific color parsing.
+    const named = { white: [1,1,1], black: [0,0,0], red: [1,0,0], blue: [0,0,1], green: [0,0.5,0], yellow: [1,1,0], cyan: [0,1,1], magenta: [1,0,1], orange: [1,0.647,0], purple: [0.5,0,0.5] };
+    return named[color] || fallback;
   }
 
   // --- WebGL Drawing Helper: Draw Quad ---

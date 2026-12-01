@@ -161,7 +161,8 @@ const GameRenderer = (() => {
       ctx.font = `bold ${fontSize}px Arial`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const textWidth = ctx.measureText(p.name).width;
+      const playerName = typeof p.name === 'string' && p.name.trim() ? p.name : 'Oyuncu';
+      const textWidth = ctx.measureText(playerName).width;
       const nameY = screenY - headRadiusScreen - 10; // Position above head
 
       // Background rectangle for name
@@ -181,7 +182,7 @@ const GameRenderer = (() => {
         ctx.shadowColor = 'yellow';
         ctx.shadowBlur = 5;
       }
-      ctx.fillText(p.name, screenX, nameY);
+      ctx.fillText(playerName, screenX, nameY);
       ctx.shadowColor = 'transparent'; // Reset shadow
       ctx.shadowBlur = 0;
 
@@ -791,7 +792,7 @@ const GameRenderer = (() => {
           // --- Skin Data ---
           const skin = p.skinData || {
             bodyType: 'single',
-            bodyColor: p.bodyColor || 'white',
+            bodyColor: p.bodyColor || '#35c9ff',
             patternColors: [],
             trailEffect: 'none',
           };
@@ -868,7 +869,7 @@ const GameRenderer = (() => {
           }
 
           // --- Draw Head ---
-          const [hr, hg, hb] = WebGLUtils.hexToRgbNormalized(p.headColor || 'white');
+          const [hr, hg, hb] = WebGLUtils.hexToRgbNormalized(p.headColor || p.bodyColor || '#35c9ff');
           const headAlpha = p.isFrozen ? 0.4 : 1.0;
 
           // --- Draw God Mode Glow (Before Head) ---

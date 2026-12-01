@@ -1084,13 +1084,13 @@ function gameLoop() {
         angle: p.angle, // Include angle
       };
 
-      // Add static data only if it changed or it's a new player
-      if (staticDataChanged) {
-        stateForPlayer.players[playerId].name = p.name;
-        stateForPlayer.players[playerId].headColor = p.headColor;
-        stateForPlayer.players[playerId].bodyColor = p.bodyColor;
-        stateForPlayer.players[playerId].skinData = p.skinData;
-      }
+      // Static fields are small and must be sent to every client. The cache is
+      // global, so delta-only emission can otherwise omit a player's name/skin
+      // for every client except the one that first triggered the cache update.
+      stateForPlayer.players[playerId].name = p.name;
+      stateForPlayer.players[playerId].headColor = p.headColor;
+      stateForPlayer.players[playerId].bodyColor = p.bodyColor;
+      stateForPlayer.players[playerId].skinData = p.skinData;
 
       // Include nearby players/bots
       const nearbyEntities = spatialGrid.queryNearbyRadius(p.x, p.y, config.AOI_RADIUS);
@@ -1117,13 +1117,11 @@ function gameLoop() {
               angle: nearbyP.angle, // Include angle
             };
 
-            // Add static data only if it changed or it's a new player
-            if (nearbyStaticDataChanged) {
-              stateForPlayer.players[entity.id].name = nearbyP.name;
-              stateForPlayer.players[entity.id].headColor = nearbyP.headColor;
-              stateForPlayer.players[entity.id].bodyColor = nearbyP.bodyColor;
-              stateForPlayer.players[entity.id].skinData = nearbyP.skinData;
-            }
+            // Always include static fields for this recipient (see note above).
+            stateForPlayer.players[entity.id].name = nearbyP.name;
+            stateForPlayer.players[entity.id].headColor = nearbyP.headColor;
+            stateForPlayer.players[entity.id].bodyColor = nearbyP.bodyColor;
+            stateForPlayer.players[entity.id].skinData = nearbyP.skinData;
           }
         }
       });
