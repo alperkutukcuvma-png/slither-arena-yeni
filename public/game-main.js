@@ -577,8 +577,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // Use one rendering backend consistently. The current game renderer is WebGL;
-      // requesting a WebGPU context first can lock the canvas and prevent WebGL fallback.
+      // This game loop and GameRenderer use WebGLUtils exclusively.
+      // Acquiring a WebGPU context first on this canvas blocks WebGL fallback.
       if (!WebGLUtils.initialize(canvas)) {
         console.error('WebGL initialization failed');
         return;
@@ -625,20 +625,11 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       localSocket.on('state', state => {
-        // The server delta-compresses static player fields (name/skin/colors).
-        // Preserve those fields when a later packet only contains movement data.
         for (const id in state.players) {
-          const incoming = state.players[id];
-          const previous = gameState.players[id];
-          if (previous && incoming) {
-            for (const key of ['name', 'headColor', 'bodyColor', 'skinData', 'type']) {
-              if (incoming[key] === undefined && previous[key] !== undefined) {
-                incoming[key] = previous[key];
-              }
-            }
-            incoming.particles = previous.particles || [];
-          } else if (incoming) {
-            incoming.particles = [];
+          if (gameState.players[id] && state.players[id]) {
+            state.players[id].particles = gameState.players[id].particles || [];
+          } else if (state.players[id]) {
+            state.players[id].particles = [];
           }
         }
         if (selectedPlayerId && !state.players[selectedPlayerId]) {

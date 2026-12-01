@@ -23,7 +23,7 @@
  */
 
 // Increment cache version when assets change
-const CACHE_NAME = 'slither-clone-offline-v5';
+const CACHE_NAME = 'slither-clone-offline-v6';
 const OFFLINE_URL = '/offline.html'; // Page to serve on network failure
 
 // --- Core Assets to Cache ---

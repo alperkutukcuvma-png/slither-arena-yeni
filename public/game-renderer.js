@@ -148,9 +148,9 @@ const GameRenderer = (() => {
       }
 
       // Calculate approximate head radius on screen for positioning text above it
-      const baseRadius = 3;
+      const baseRadius = 7.5;
       const sizeFactor = Math.log10(Math.max(10, p.maxTrailLength || 10));
-      const maxAdditionalRadius = 8;
+      const maxAdditionalRadius = 12;
       let additionalRadius = Math.min(maxAdditionalRadius, Math.floor(sizeFactor * 2.5));
       let segmentRadius = baseRadius + additionalRadius;
       let headRadius = segmentRadius * 1.3;
@@ -161,8 +161,7 @@ const GameRenderer = (() => {
       ctx.font = `bold ${fontSize}px Arial`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const playerName = typeof p.name === 'string' && p.name.trim() ? p.name : 'Oyuncu';
-      const textWidth = ctx.measureText(playerName).width;
+      const textWidth = ctx.measureText(p.name).width;
       const nameY = screenY - headRadiusScreen - 10; // Position above head
 
       // Background rectangle for name
@@ -182,7 +181,7 @@ const GameRenderer = (() => {
         ctx.shadowColor = 'yellow';
         ctx.shadowBlur = 5;
       }
-      ctx.fillText(playerName, screenX, nameY);
+      ctx.fillText(p.name, screenX, nameY);
       ctx.shadowColor = 'transparent'; // Reset shadow
       ctx.shadowBlur = 0;
 
@@ -782,9 +781,9 @@ const GameRenderer = (() => {
           }
 
           // --- Calculate Segment/Head Sizes ---
-          const baseRadius = 3;
+          const baseRadius = 7.5;
           const sizeFactor = Math.log10(Math.max(10, p.maxTrailLength || 10));
-          const maxAdditionalRadius = 8;
+          const maxAdditionalRadius = 12;
           let additionalRadius = Math.min(maxAdditionalRadius, Math.floor(sizeFactor * 2.5));
           let segmentRadius = baseRadius + additionalRadius;
           let headRadius = segmentRadius * 1.3;
@@ -792,7 +791,7 @@ const GameRenderer = (() => {
           // --- Skin Data ---
           const skin = p.skinData || {
             bodyType: 'single',
-            bodyColor: p.bodyColor || '#35c9ff',
+            bodyColor: p.bodyColor || 'white',
             patternColors: [],
             trailEffect: 'none',
           };
@@ -803,8 +802,11 @@ const GameRenderer = (() => {
 
           // --- Draw Trail Segments ---
           let particleSpawnCounter = 0;
-          const segmentSkipFactor = p.boost ? 3 : 1; // Draw fewer segments when boosting
-          const trailLengthToDraw = Math.min(p.trail.length, Math.ceil(p.maxTrailLength));
+          const segmentSkipFactor = 1; // Keep the body continuous while boosting
+          const safeMaxTrailLength = Number.isFinite(Number(p.maxTrailLength))
+            ? Math.max(1, Number(p.maxTrailLength))
+            : p.trail.length;
+          const trailLengthToDraw = Math.min(p.trail.length, Math.ceil(safeMaxTrailLength));
           const startIndex = Math.max(0, p.trail.length - trailLengthToDraw); // Ensure startIndex is not negative
 
           for (let i = p.trail.length - 1; i >= startIndex; i -= segmentSkipFactor) {
@@ -869,7 +871,7 @@ const GameRenderer = (() => {
           }
 
           // --- Draw Head ---
-          const [hr, hg, hb] = WebGLUtils.hexToRgbNormalized(p.headColor || p.bodyColor || '#35c9ff');
+          const [hr, hg, hb] = WebGLUtils.hexToRgbNormalized(p.headColor || 'white');
           const headAlpha = p.isFrozen ? 0.4 : 1.0;
 
           // --- Draw God Mode Glow (Before Head) ---
