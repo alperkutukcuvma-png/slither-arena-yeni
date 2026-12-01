@@ -91,12 +91,35 @@ const WebGLUtils = (() => {
           uniform vec4 u_lineColor;
           uniform float u_gridSize;
           uniform float u_lineThickness;
+          float hexDistance(vec2 p) {
+              p = abs(p);
+              return max(p.x * 0.8660254 + p.y * 0.5, p.y);
+          }
           void main() {
-              vec2 coordInGrid = mod(v_worldCoord, u_gridSize);
-              float lineFactorX = smoothstep(0.0, u_lineThickness, coordInGrid.x) - smoothstep(u_gridSize - u_lineThickness, u_gridSize, coordInGrid.x);
-              float lineFactorY = smoothstep(0.0, u_lineThickness, coordInGrid.y) - smoothstep(u_gridSize - u_lineThickness, u_gridSize, coordInGrid.y);
-              float gridFactor = min(lineFactorX, lineFactorY);
-              gl_FragColor = mix(u_lineColor, u_bgColor, gridFactor);
+              // Staggered hexagonal cells, evaluated in world space so the pattern
+              // remains stable while the camera moves and zooms.
+              float size = u_gridSize * 0.82;
+              float rowStep = size * 0.8660254;
+              float row = floor(v_worldCoord.y / rowStep);
+              float offset = mod(row, 2.0) * size * 0.5;
+              vec2 local = vec2(v_worldCoord.x - offset, v_worldCoord.y);
+              vec2 cell = floor(local / vec2(size, rowStep));
+              float best = 10.0;
+              for (int y = -1; y <= 1; y++) {
+                  for (int x = -1; x <= 1; x++) {
+                      vec2 c = (cell + vec2(float(x), float(y))) * vec2(size, rowStep);
+                      float stagger = mod(row + float(y), 2.0) * size * 0.5;
+                      vec2 center = c + vec2(stagger + size * 0.5, rowStep * 0.5);
+                      best = min(best, hexDistance((v_worldCoord - center) / size));
+                  }
+              }
+              float edge = 0.5 - u_lineThickness / max(size, 1.0);
+              float outline = 1.0 - smoothstep(edge, edge + 0.012, best);
+              float inset = 1.0 - smoothstep(0.20, 0.48, best);
+              vec3 base = u_bgColor.rgb;
+              vec3 tile = base + vec3(0.025, 0.035, 0.055) * inset;
+              vec3 color = mix(tile, u_lineColor.rgb, outline * 0.78);
+              gl_FragColor = vec4(color, 1.0);
           }
       `;
 

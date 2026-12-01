@@ -577,8 +577,9 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      // This game loop and GameRenderer use WebGLUtils exclusively.
-      // Acquiring a WebGPU context first on this canvas blocks WebGL fallback.
+      // Use WebGL consistently. A canvas that has acquired a WebGPU context
+      // cannot subsequently be initialized as WebGL in browsers that reject
+      // multiple graphics context types on one canvas.
       if (!WebGLUtils.initialize(canvas)) {
         console.error('WebGL initialization failed');
         return;
@@ -625,13 +626,28 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       localSocket.on('state', state => {
+        // The server deliberately sends name/skin fields only when they change.
+        // Preserve those static fields across subsequent dynamic state packets.
+        state.players = state.players || {};
         for (const id in state.players) {
-          if (gameState.players[id] && state.players[id]) {
-            state.players[id].particles = gameState.players[id].particles || [];
-          } else if (state.players[id]) {
-            state.players[id].particles = [];
+          const incoming = state.players[id];
+          const previous = gameState.players[id] || {};
+          if (!incoming) continue;
+          for (const key of ['name', 'headColor', 'bodyColor', 'skinData']) {
+            if (incoming[key] === undefined && previous[key] !== undefined) {
+              incoming[key] = previous[key];
+            }
           }
+          incoming.name = incoming.name || `Oyuncu-${String(id).slice(0, 5)}`;
+          incoming.headColor = incoming.headColor || '#ffcf33';
+          incoming.bodyColor = incoming.bodyColor || '#ff8c24';
+          incoming.skinData = incoming.skinData || {
+            bodyType: 'single', bodyColor: incoming.bodyColor,
+            patternColors: [], trailEffect: 'none'
+          };
+          incoming.particles = previous.particles || [];
         }
+        state.food = Array.isArray(state.food) ? state.food : [];
         if (selectedPlayerId && !state.players[selectedPlayerId]) {
           selectedPlayerId = null;
           selectedPlayerName = null;

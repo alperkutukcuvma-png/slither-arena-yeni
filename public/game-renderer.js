@@ -148,9 +148,9 @@ const GameRenderer = (() => {
       }
 
       // Calculate approximate head radius on screen for positioning text above it
-      const baseRadius = 7.5;
+      const baseRadius = 7.0;
       const sizeFactor = Math.log10(Math.max(10, p.maxTrailLength || 10));
-      const maxAdditionalRadius = 12;
+      const maxAdditionalRadius = 10;
       let additionalRadius = Math.min(maxAdditionalRadius, Math.floor(sizeFactor * 2.5));
       let segmentRadius = baseRadius + additionalRadius;
       let headRadius = segmentRadius * 1.3;
@@ -161,7 +161,8 @@ const GameRenderer = (() => {
       ctx.font = `bold ${fontSize}px Arial`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const textWidth = ctx.measureText(p.name).width;
+      const displayName = p.name || `Oyuncu-${String(id).slice(0, 5)}`;
+      const textWidth = ctx.measureText(displayName).width;
       const nameY = screenY - headRadiusScreen - 10; // Position above head
 
       // Background rectangle for name
@@ -181,7 +182,7 @@ const GameRenderer = (() => {
         ctx.shadowColor = 'yellow';
         ctx.shadowBlur = 5;
       }
-      ctx.fillText(p.name, screenX, nameY);
+      ctx.fillText(displayName, screenX, nameY);
       ctx.shadowColor = 'transparent'; // Reset shadow
       ctx.shadowBlur = 0;
 
@@ -563,10 +564,10 @@ const GameRenderer = (() => {
       gl.vertexAttribPointer(gridProgramInfo.attribLocations.position, 2, gl.FLOAT, false, 0, 0);
       gl.enableVertexAttribArray(gridProgramInfo.attribLocations.position);
 
-      const gridSize = 50.0; // Size of grid squares in world units
-      const lineThickness = 1.5 / zoomLevel; // Make lines thinner when zoomed out
-      const bgColor = [0.1, 0.06, 0.12, 1.0]; // Dark purple
-      const lineColor = [0.23, 0.18, 0.29, 1.0]; // Lighter purple
+      const gridSize = 66.0; // Hex-cell spacing in world units
+      const lineThickness = Math.max(0.7, 1.15 / zoomLevel); // Stable hex outlines
+      const bgColor = [0.035, 0.055, 0.085, 1.0]; // Deep blue charcoal
+      const lineColor = [0.11, 0.15, 0.20, 1.0]; // Muted hex edges
 
       gl.uniform4f(
         gridProgramInfo.uniformLocations.bgColor,
@@ -719,8 +720,18 @@ const GameRenderer = (() => {
             (currentTime / 1000) * foodAnimSpeed + (calculateHashCode(item.id || 'food') % 10); // Add hash for variation
           const foodScale = 1 + Math.sin(foodAnimTime) * foodAnimScaleRange;
           const foodAlpha = 0.7 + (Math.sin(foodAnimTime) + 1) * 0.15; // Base alpha + pulse
-          const finalAlpha = item.opacity * foodAlpha; // Apply expiration fade
-          const [r, g, b] = WebGLUtils.hexToRgbNormalized(item.color);
+          const finalAlpha = (Number.isFinite(item.opacity) ? item.opacity : 1) * foodAlpha; // Apply expiration fade
+          const [r, g, b] = WebGLUtils.hexToRgbNormalized(item.color || '#ffd34e');
+
+          // Soft neon halo makes small food pellets readable against the dark arena.
+          WebGLUtils.identityMatrix(modelMatrix);
+          WebGLUtils.translateMatrix(modelMatrix, modelMatrix, [item.x, item.y]);
+          WebGLUtils.scaleMatrix(modelMatrix, modelMatrix, [item.size * foodScale * 2.35, item.size * foodScale * 2.35]);
+          let glowMvp = WebGLUtils.createMatrix();
+          WebGLUtils.multiplyMatrices(glowMvp, projectionMatrix, modelMatrix);
+          gl.uniformMatrix4fv(program.uniformLocations.mvpMatrix, false, glowMvp);
+          gl.uniform4f(program.uniformLocations.color, r, g, b, finalAlpha * 0.20);
+          gl.drawArrays(gl.TRIANGLE_FAN, 0, 4);
 
           // Set model matrix for this food item
           WebGLUtils.identityMatrix(modelMatrix);
@@ -781,9 +792,9 @@ const GameRenderer = (() => {
           }
 
           // --- Calculate Segment/Head Sizes ---
-          const baseRadius = 7.5;
+          const baseRadius = 7.0;
           const sizeFactor = Math.log10(Math.max(10, p.maxTrailLength || 10));
-          const maxAdditionalRadius = 12;
+          const maxAdditionalRadius = 10;
           let additionalRadius = Math.min(maxAdditionalRadius, Math.floor(sizeFactor * 2.5));
           let segmentRadius = baseRadius + additionalRadius;
           let headRadius = segmentRadius * 1.3;
@@ -802,7 +813,7 @@ const GameRenderer = (() => {
 
           // --- Draw Trail Segments ---
           let particleSpawnCounter = 0;
-          const segmentSkipFactor = 1; // Keep the body continuous while boosting
+          const segmentSkipFactor = p.boost ? 3 : 1; // Draw fewer segments when boosting
           const safeMaxTrailLength = Number.isFinite(Number(p.maxTrailLength))
             ? Math.max(1, Number(p.maxTrailLength))
             : p.trail.length;
@@ -1015,115 +1026,9 @@ const GameRenderer = (() => {
     );
   } // End drawGame
 
-
-  // Modern Canvas2D presentation layer: draws rounded snake bodies, glowing food,
-  // hexagonal arena and player labels over the existing multiplayer simulation.
-  function drawArenaPresentation(ctx, overlay, gameState, cameraX, cameraY, zoomLevel, worldWidth, worldHeight, currentTime) {
-    if (!ctx || !overlay) return;
-    const w = overlay.width, h = overlay.height;
-    ctx.clearRect(0, 0, w, h);
-    const z = Math.max(0.25, Math.min(3, zoomLevel || 1));
-    ctx.save();
-    ctx.translate(w / 2 - cameraX * z, h / 2 + cameraY * z);
-    ctx.scale(z, -z);
-
-    // Deep navy arena with a seamless hexagonal grid.
-    const left = cameraX - w / (2*z), right = cameraX + w / (2*z);
-    const bottom = cameraY - h / (2*z), top = cameraY + h / (2*z);
-    ctx.fillStyle = '#172635';
-    ctx.fillRect(left, bottom, right-left, top-bottom);
-    const size = 23, dx = Math.sqrt(3)*size, dy = 1.5*size;
-    ctx.lineWidth = 1.15 / z;
-    for (let y = Math.floor(bottom/dy)-2; y < Math.ceil(top/dy)+2; y++) {
-      for (let x = Math.floor(left/dx)-2; x < Math.ceil(right/dx)+2; x++) {
-        const cx = x*dx + ((y&1) ? dx/2 : 0), cy = y*dy;
-        ctx.beginPath();
-        for (let k=0;k<6;k++) {
-          const a = Math.PI/3*k + Math.PI/6;
-          const px = cx + Math.cos(a)*size, py = cy + Math.sin(a)*size;
-          if (!k) ctx.moveTo(px,py); else ctx.lineTo(px,py);
-        }
-        ctx.closePath();
-        ctx.strokeStyle = 'rgba(100,137,163,.22)';
-        ctx.stroke();
-      }
-    }
-
-    // Arena boundary
-    ctx.strokeStyle = 'rgba(169,195,216,.58)';
-    ctx.lineWidth = 5/z;
-    ctx.strokeRect(0,0,worldWidth,worldHeight);
-
-    // Glowing pellets
-    const foods = Array.isArray(gameState?.food) ? gameState.food : [];
-    for (const f of foods) {
-      if (!f || !Number.isFinite(f.x) || !Number.isFinite(f.y)) continue;
-      if (f.x<left-30 || f.x>right+30 || f.y<bottom-30 || f.y>top+30) continue;
-      const r = Math.max(2.2, Number(f.size)||4);
-      const pulse = 1 + Math.sin(currentTime/260 + (f.x+f.y)*.02)*.12;
-      ctx.save();
-      ctx.shadowColor = f.color || '#ffc75e';
-      ctx.shadowBlur = 12/z;
-      ctx.fillStyle = f.color || '#ffc75e';
-      ctx.beginPath(); ctx.arc(f.x,f.y,r*pulse,0,Math.PI*2); ctx.fill();
-      ctx.restore();
-    }
-
-    // Snakes: thick round continuous trails with a distinct head and eyes.
-    const players = gameState?.players || {};
-    for (const [id, pl] of Object.entries(players)) {
-      if (!pl || pl.isGhost) continue;
-      const trail = Array.isArray(pl.trail) ? pl.trail : [];
-      const body = pl.bodyColor || pl.skinData?.bodyColor || '#22c9a0';
-      const head = pl.headColor || body;
-      const pts = trail.filter(pt => pt && Number.isFinite(pt.x) && Number.isFinite(pt.y));
-      if (pts.length) {
-        ctx.save();
-        ctx.lineCap='round'; ctx.lineJoin='round';
-        const thickness = Math.max(10, Math.min(22, 9 + Math.log2(Math.max(1, pl.maxTrailLength||1))*1.25));
-        ctx.strokeStyle='rgba(0,0,0,.28)'; ctx.lineWidth=thickness+4;
-        ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
-        for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y);
-        ctx.stroke();
-        ctx.strokeStyle=body; ctx.lineWidth=thickness;
-        ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y);
-        for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x,pts[i].y);
-        ctx.stroke();
-        ctx.restore();
-      }
-      const px=Number(pl.x), py=Number(pl.y);
-      if (!Number.isFinite(px)||!Number.isFinite(py)) continue;
-      const radius= Math.max(8, Math.min(13, 9 + Math.log2(Math.max(1,pl.maxTrailLength||1))*.5));
-      ctx.save();
-      ctx.shadowColor=head; ctx.shadowBlur=12/z;
-      ctx.fillStyle=head; ctx.beginPath(); ctx.arc(px,py,radius,0,Math.PI*2); ctx.fill();
-      ctx.shadowBlur=0;
-      const a=Number.isFinite(pl.angle)?pl.angle:0;
-      const fx=Math.cos(a), fy=Math.sin(a), sx=-fy, sy=fx;
-      for(const side of [-1,1]) {
-        const ex=px+fx*radius*.48+sx*side*radius*.43;
-        const ey=py+fy*radius*.48+sy*side*radius*.43;
-        ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ex,ey,radius*.36,0,Math.PI*2); ctx.fill();
-        ctx.fillStyle='#07131d'; ctx.beginPath(); ctx.arc(ex+fx*radius*.10,ey+fy*radius*.10,radius*.19,0,Math.PI*2); ctx.fill();
-      }
-      ctx.restore();
-      const name=String(pl.name || pl.username || 'Oyuncu');
-      ctx.save(); ctx.scale(1,-1);
-      ctx.font=`bold ${Math.max(12,13/z)}px Arial`;
-      ctx.textAlign='center'; ctx.lineWidth=3/z; ctx.strokeStyle='rgba(0,0,0,.8)';
-      ctx.strokeText(name,px,-(py+radius+13/z));
-      ctx.fillStyle='#fff'; ctx.fillText(name,px,-(py+radius+13/z));
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
   // Expose public methods
   return {
-    drawGame: function(gl, canvas, textOverlayCtx, textOverlayCanvas, shaderPrograms, buffers, textures, gameState, cameraX, cameraY, zoomLevel, worldWidth, worldHeight, mapShape, mapRadius, localMyId, selectedPlayerId, currentTime) {
-      if (gl) gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      drawArenaPresentation(textOverlayCtx, textOverlayCanvas, gameState, cameraX, cameraY, zoomLevel, worldWidth, worldHeight, currentTime || performance.now());
-    },
+    drawGame: drawGame,
     PARTICLE_LIFESPAN,
     PARTICLE_FADE_DURATION,
     MAX_PARTICLES_PER_PLAYER,
